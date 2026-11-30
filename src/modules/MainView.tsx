@@ -11,6 +11,7 @@ import {
 import {CardTimeSwitch} from "./CardTimeSwitch";
 import {DialogSelectVoice} from "./DialogSelectVoice";
 import {SoundFilesProvider} from "./SoundFiles";
+import {AutostartSwitch} from "./AutostartSwitch";
 
 import * as React from "react";
 import AppBar from "@mui/material/AppBar";
@@ -92,6 +93,9 @@ export const MainView: React.VFC = (props) => {
               />
               <VolumeUp />
             </Stack>
+          </Box>
+          <Box sx={{ml: 'auto'}}>
+            <AutostartSwitch />
           </Box>
         </Toolbar>
       </AppBar>
