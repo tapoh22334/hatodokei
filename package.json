@@ -31,5 +31,8 @@
     "typescript": "^5",
     "vite": "^6",
     "vitest": "^3"
+  },
+  "resolutions": {
+    "@tauri-apps/api": "~2.12.0"
   }
 }
