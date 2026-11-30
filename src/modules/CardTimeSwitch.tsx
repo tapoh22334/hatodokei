@@ -22,8 +22,9 @@ import { TTElement, setTimeTableStorage } from "./DefaultSetting";
 import { useTokens } from "../theme";
 
 // switch | play | time | pip | voice | volume. Shared with the column header.
-export const GRID_COLUMNS = "64px 48px 64px 72px 232px 1fr";
-const ROW_HEIGHT = 40;
+export const GRID_COLUMNS = "64px 48px 64px 72px 208px 1fr";
+// 42px leaves a third of the tenth row visible, so the list reads as scrollable.
+const ROW_HEIGHT = 42;
 
 export type CardProps = {
   timeTable: TTElement[];
@@ -135,6 +136,7 @@ export const CardTimeSwitch = ({ timeTable, setTimeTable, index }: CardProps) =>
           checked={row.effect}
           onChange={(e) => update({ effect: e.target.checked })}
           inputProps={{ "aria-label": `${hour}時の前にピッ音を鳴らす` }}
+          sx={{ "&.Mui-checked": { color: row.active ? t.primary : t.textOff } }}
         />
       </Box>
 
@@ -146,7 +148,7 @@ export const CardTimeSwitch = ({ timeTable, setTimeTable, index }: CardProps) =>
           error={missingFile}
           inputProps={{ "aria-label": `${hour}時の声` }}
           sx={{
-            width: 208,
+            width: 184,
             height: 32,
             fontSize: 14,
             color: row.active ? t.text : t.textMuted,
@@ -180,14 +182,15 @@ export const CardTimeSwitch = ({ timeTable, setTimeTable, index }: CardProps) =>
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
         <Slider
-          sx={{ width: 132 }}
+          // Controls on rows that do not chime recede to gray.
+          sx={{ flex: 1, minWidth: 0, color: row.active ? t.primary : t.textOff }}
           aria-label={`${hour}時の音量`}
           value={row.volume}
           onChange={(_, v) => update({ volume: v as number })}
           step={5}
         />
         <Typography
-          sx={{ fontSize: 13, width: 36, fontVariantNumeric: "tabular-nums", color: t.textMuted }}
+          sx={{ fontSize: 13, width: 32, textAlign: "right", fontVariantNumeric: "tabular-nums", color: t.textMuted }}
         >
           {row.volume}
         </Typography>

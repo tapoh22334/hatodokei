@@ -20,7 +20,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import VolumeUp from "@mui/icons-material/VolumeUp";
 
-// Fixed 720x480 window: 56px top bar, 32px column header, 392px of rows.
+// Fixed 720x480 window: 56px top bar, 32px column header, the rest for rows.
 const TOP_BAR = 56;
 const HEADER = 32;
 
@@ -65,10 +65,11 @@ export const MainView = () => {
           }}
         >
           <VolumeUp sx={{ fontSize: 20, color: t.textMuted }} />
-          <Typography sx={{ fontSize: 13, color: t.textMuted, whiteSpace: "nowrap" }}>
+          <Typography sx={{ fontSize: 14, color: t.text, whiteSpace: "nowrap" }}>
             全体の音量
           </Typography>
           <Slider
+            size="medium"
             sx={{ width: 200, flex: "none" }}
             aria-label="全体の音量"
             value={masterVolume}
@@ -76,7 +77,7 @@ export const MainView = () => {
             step={5}
           />
           <Typography
-            sx={{ fontSize: 13, width: 28, fontVariantNumeric: "tabular-nums", color: t.text }}
+            sx={{ fontSize: 13, width: 28, textAlign: "right", fontVariantNumeric: "tabular-nums", color: t.text }}
           >
             {masterVolume}
           </Typography>
@@ -84,9 +85,21 @@ export const MainView = () => {
             sx={{ fontSize: 13, color: t.textMuted, ml: "auto", whiteSpace: "nowrap" }}
             aria-live="polite"
           >
-            {activeHours} 時間で鳴る
+            <Box component="span" sx={{ color: t.text, fontWeight: 600 }}>
+              {activeHours}
+            </Box>{" "}
+            時間で鳴る
           </Typography>
-          <Box sx={{ ml: 1 }}>
+          <Box
+            sx={{
+              ml: 1,
+              pl: 3,
+              height: 24,
+              display: "flex",
+              alignItems: "center",
+              borderLeft: `1px solid ${t.divider}`,
+            }}
+          >
             <AutostartSwitch />
           </Box>
         </Box>
@@ -94,7 +107,7 @@ export const MainView = () => {
         {/* Column header */}
         <Box
           className="scroll"
-          sx={{ height: HEADER, flex: "none", overflowY: "hidden !important", bgcolor: t.bg }}
+          sx={{ height: HEADER, flex: "none", overflowY: "hidden !important", bgcolor: t.surface }}
         >
           <Box
             sx={{
