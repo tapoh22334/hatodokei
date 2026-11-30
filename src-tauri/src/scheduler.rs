@@ -155,7 +155,7 @@ impl Scheduler {
     fn advance_counterclockwise(time: &TimeDelta, secs: i64) -> TimeDelta {
         let mut sub = *time - chrono::Duration::seconds(secs);
         if sub.num_seconds() < 0 {
-            sub = sub + chrono::Duration::days(1);
+            sub += chrono::Duration::days(1);
         }
 
         sub
@@ -164,7 +164,7 @@ impl Scheduler {
     fn advance_clockwise(time: &TimeDelta, secs: i64) -> TimeDelta {
         let mut added = *time + chrono::Duration::seconds(secs);
         if added.num_days() >= 1 {
-            added = added - chrono::Duration::days(1);
+            added -= chrono::Duration::days(1);
         }
 
         added
@@ -172,7 +172,7 @@ impl Scheduler {
 
     fn clockwise_sub_seconds(target: &TimeDelta, now: &TimeDelta) -> u64 {
         let adjusted_target: TimeDelta = if target < now {
-            *target + chrono::Duration::days(1).into()
+            *target + chrono::Duration::days(1)
         } else {
             *target
         };
@@ -183,7 +183,7 @@ impl Scheduler {
 
     fn counterclockwise_sub_seconds(target: &TimeDelta, now: &TimeDelta) -> u64 {
         let adjusted_now: TimeDelta = if now < target {
-            *now + chrono::Duration::days(1).into()
+            *now + chrono::Duration::days(1)
         } else {
             *now
         };
@@ -194,7 +194,7 @@ impl Scheduler {
 
     fn get_next_play(
         prev_play: &Option<ttelement::TTElement>,
-        time_table: &Vec<ttelement::TTElement>,
+        time_table: &[ttelement::TTElement],
     ) -> Option<ttelement::TTElement> {
         if time_table.is_empty() {
             return None;
