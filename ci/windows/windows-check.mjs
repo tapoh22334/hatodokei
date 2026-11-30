@@ -23,7 +23,15 @@ const log = (...a) => console.log("[windows-check]", ...a);
 const MARK_VOLUME = 37;
 const MARK_ROW = { time: 900, active: false, effect: false, voice: "ずんだもん-ノーマル", volume: 55 };
 
+// Tauri 1 (wry 0.24) sets its own browser arguments through the WebView2 API,
+// which hides WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS. The per-executable policy
+// key takes precedence over both, so it opens the debug port in either version.
+const WEBVIEW2_ARGS_KEY = "HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments";
+
 async function launch(exe) {
+  const exeName = exe.split(/[\\/]/).pop();
+  execFileSync("reg", ["add", WEBVIEW2_ARGS_KEY, "/v", exeName, "/t", "REG_SZ",
+    "/d", `--remote-debugging-port=${PORT}`, "/f"]);
   const proc = spawn(exe, [], {
     env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
     stdio: ["ignore", "pipe", "pipe"],
