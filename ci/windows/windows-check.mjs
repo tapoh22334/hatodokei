@@ -54,10 +54,23 @@ async function launch(exe) {
     const name = exe.split(/[\\/]/).pop();
     log(`debug port not open for ${name}; exit code ${exited}`);
     log("output:", output.slice(-3000));
-    try {
-      log(execFileSync("tasklist", ["/FI", "IMAGENAME eq msedgewebview2.exe"], { encoding: "utf8" }));
-      log(execFileSync("tasklist", ["/FI", `IMAGENAME eq ${name}`], { encoding: "utf8" }));
-    } catch {}
+    const psq = (cmd) => {
+      try {
+        return execFileSync("powershell", ["-NoProfile", "-Command", cmd], { encoding: "utf8" });
+      } catch (e) {
+        return `failed: ${e.message}`;
+      }
+    };
+    log("processes:\n" + psq(
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'webview|old-release|app.exe' } | " +
+      "ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.Name) :: $($_.CommandLine)\" }"));
+    log("listening:\n" + psq(
+      "Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -gt 1024 } | " +
+      "ForEach-Object { \"$($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)\" }"));
+    log("DevToolsActivePort:\n" + psq(
+      "Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue | " +
+      "ForEach-Object { $_.FullName; Get-Content $_.FullName }"));
+    log("policy:\n" + psq(`reg query "${WEBVIEW2_ARGS_KEY}"`));
     execFileSync("powershell", ["-NoProfile", "-Command",
       `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save('${join(outDir, "desktop-on-failure.png").replace(/'/g, "''")}')`]);
     throw new Error(`${name}: WebView2 debug port did not open`);
