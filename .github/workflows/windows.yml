@@ -1,0 +1,69 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Last release distributed to users (v2.3.0). Its settings must survive the upgrade.
+  PREVIOUS_RELEASE: 8f77e90
+
+jobs:
+  windows:
+    name: Windows (build, settings carry-over, screenshots)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      # --- previous release (Tauri 1) ---------------------------------------
+      - name: Restore previous release build
+        id: old-cache
+        uses: actions/cache@v4
+        with:
+          path: old-release.exe
+          key: old-release-${{ env.PREVIOUS_RELEASE }}
+      - name: Build previous release
+        if: steps.old-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          git worktree add ../old "$PREVIOUS_RELEASE"
+          cd ../old
+          # yarn.lock of that release lacks MUI's emotion peers; package-lock has them.
+          npm ci
+          npm run build
+          rustup toolchain install 1.76.0 --profile minimal
+          cd src-tauri
+          cargo +1.76.0 build --release
+          cp target/release/app.exe "$GITHUB_WORKSPACE/old-release.exe"
+
+      # --- current build ----------------------------------------------------
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: yarn install --frozen-lockfile
+      - name: Build current version
+        run: yarn tauri build --no-bundle
+
+      # --- check ------------------------------------------------------------
+      - name: Check settings carry-over and capture screenshots
+        shell: bash
+        run: |
+          npm install --prefix ci/windows --no-package-lock
+          node ci/windows/windows-check.mjs "$PWD/old-release.exe" "$PWD/src-tauri/target/release/app.exe" "$PWD/windows-check"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-check
+          path: windows-check/
