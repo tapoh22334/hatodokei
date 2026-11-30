@@ -20,7 +20,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.0-dev libgtk-3-dev \
             libayatana-appindicator3-dev librsvg2-dev libasound2-dev libssl-dev
-      - uses: dtolnay/rust-toolchain@stable
+      # Tauri 1's wry 0.24 does not compile on current stable Rust.
+      # Pinned to the toolchain of the v2.3.0 era until the Tauri 2 migration (#19).
+      - uses: dtolnay/rust-toolchain@1.76.0
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
