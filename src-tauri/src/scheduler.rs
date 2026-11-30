@@ -299,3 +299,66 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod next_play_tests {
+    use super::*;
+
+    fn row(time: u32, active: bool) -> ttelement::TTElement {
+        ttelement::TTElement {
+            time,
+            active,
+            ..Default::default()
+        }
+    }
+
+    fn full_day() -> Vec<ttelement::TTElement> {
+        (0..24).map(|h| row(h * 100, true)).collect()
+    }
+
+    #[test]
+    fn empty_table_has_no_next_play() {
+        assert!(Scheduler::get_next_play(&Some(row(0, true)), &Vec::new()).is_none());
+    }
+
+    #[test]
+    fn next_play_is_the_following_hour() {
+        let next = Scheduler::get_next_play(&Some(row(800, true)), &full_day()).unwrap();
+        assert_eq!(next.time, 900);
+    }
+
+    #[test]
+    fn next_play_wraps_past_midnight() {
+        let next = Scheduler::get_next_play(&Some(row(2300, true)), &full_day()).unwrap();
+        assert_eq!(next.time, 0);
+    }
+
+    #[test]
+    fn next_play_skips_hours_missing_from_the_table() {
+        let table: Vec<_> = (8..23).map(|h| row(h * 100, true)).collect();
+        let next = Scheduler::get_next_play(&Some(row(2200, true)), &table).unwrap();
+        assert_eq!(next.time, 800);
+    }
+
+    #[test]
+    fn overwrite_updates_an_existing_row_without_duplicating_it() {
+        let mut table = full_day();
+        let mut changed = row(900, false);
+        changed.voice = "ずんだもん-ノーマル".to_string();
+        Scheduler::process_message(&mut table, SMessage::Overwrite(changed));
+        assert_eq!(table.len(), 24);
+        let r = table.iter().find(|e| e.time == 900).unwrap();
+        assert!(!r.active);
+        assert_eq!(r.voice, "ずんだもん-ノーマル");
+    }
+
+    #[test]
+    fn new_rows_are_kept_sorted_by_time() {
+        let mut table = Vec::new();
+        for t in [1200, 0, 2300, 800] {
+            Scheduler::process_message(&mut table, SMessage::Overwrite(row(t, true)));
+        }
+        let times: Vec<u32> = table.iter().map(|e| e.time).collect();
+        assert_eq!(times, vec![0, 800, 1200, 2300]);
+    }
+}
