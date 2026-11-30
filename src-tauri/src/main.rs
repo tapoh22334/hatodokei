@@ -41,6 +41,14 @@ fn play(
     SoundCoordinator::play_index(&tx, voice, index, effect, volume);
 }
 
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 fn toggle_main_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -48,9 +56,7 @@ fn toggle_main_window(app: &AppHandle) {
     if window.is_visible().unwrap_or(false) {
         let _ = window.hide();
     } else {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
+        show_main_window(app);
     }
 }
 
@@ -111,6 +117,16 @@ fn main() {
     let tx_scheduler = scheduler::Scheduler::activate(tx_sound_coordinator.clone());
 
     tauri::Builder::default()
+        // Must be the first plugin. A second launch (e.g. the user's own startup
+        // shortcut plus the autostart entry) exits and shows the running app instead,
+        // so the chime never plays twice.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main_window(app);
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             build_tray(app)?;
