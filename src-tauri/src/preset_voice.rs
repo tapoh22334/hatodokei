@@ -1166,3 +1166,72 @@ impl PresetVoice {
         return &self.data.get(&voice.name).unwrap()[index];
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Voice values offered by the settings screen (src/modules/Voices.ts).
+    fn frontend_voice_values() -> Vec<String> {
+        let src = include_str!("../../src/modules/Voices.ts");
+        src.split("value: \"")
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn every_voice_has_all_24_hours_and_none_is_empty() {
+        let preset = PresetVoice::new();
+        for (name, hours) in &preset.data {
+            assert_eq!(hours.len(), 24, "{name} does not have 24 hours");
+            for (h, data) in hours.iter().enumerate() {
+                assert!(!data.is_empty(), "{name} {h}:00 is empty");
+            }
+        }
+    }
+
+    #[test]
+    fn every_voice_on_the_settings_screen_can_be_played() {
+        let preset = PresetVoice::new();
+        let values = frontend_voice_values();
+        assert!(!values.is_empty());
+        for value in values.iter().filter(|v| v.as_str() != "#ランダム") {
+            assert!(
+                preset.data.contains_key(value),
+                "{value} is offered but has no audio"
+            );
+        }
+    }
+
+    /// Bundled voices that only "#ランダム" can play. Found by this test; whether
+    /// to offer or drop them is decided in #23.
+    const RANDOM_ONLY: &[&str] = &["AI声優-銀芽-感情的"];
+
+    #[test]
+    fn every_bundled_voice_is_offered_on_the_settings_screen() {
+        let preset = PresetVoice::new();
+        let values = frontend_voice_values();
+        for name in preset
+            .data
+            .keys()
+            .filter(|n| !RANDOM_ONLY.contains(&n.as_str()))
+        {
+            assert!(
+                values.contains(name),
+                "{name} has audio but is not selectable"
+            );
+        }
+    }
+
+    #[test]
+    fn every_bundled_file_decodes() {
+        let preset = PresetVoice::new();
+        for (name, hours) in &preset.data {
+            for (h, data) in hours.iter().enumerate() {
+                rodio::Decoder::new(std::io::Cursor::new(data.clone()))
+                    .unwrap_or_else(|e| panic!("{name} {h}:00 does not decode: {e}"));
+            }
+        }
+    }
+}
