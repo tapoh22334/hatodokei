@@ -10,15 +10,13 @@ pub struct ExSink {
     sink: Sink,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum SoundSource {
     Popopopin(),
     Silence(f32),
     VoiceIndex(String, usize),
-    // Not impremented.
-    // this element is reserved for playing user prepared voice data.
-    #[allow(unused)]
-    Path(String),
+    /// A sound file the user chose (see sound_files).
+    Path(std::path::PathBuf),
 }
 
 pub struct PlayInfo {
@@ -128,14 +126,11 @@ impl SoundCoordinator {
             voice, index, effect, volume
         );
 
+        let main = crate::sound_files::source_for(&voice, index, crate::sound_files::dir());
         let sources = if effect {
-            vec![
-                SoundSource::Popopopin(),
-                SoundSource::Silence(0.75),
-                SoundSource::VoiceIndex(voice, index),
-            ]
+            vec![SoundSource::Popopopin(), SoundSource::Silence(0.75), main]
         } else {
-            vec![SoundSource::VoiceIndex(voice, index)]
+            vec![main]
         };
 
         let play_info = PlayInfo { volume, sources };
@@ -168,7 +163,7 @@ impl SoundCoordinator {
                 SoundSource::VoiceIndex(voice, index) => {
                     Self::play_preset_voice(preset_voice, &mut sink, voice, *index);
                 }
-                SoundSource::Path(_path) => {} // Not implemented
+                SoundSource::Path(path) => Self::play_file(&mut sink, path),
             };
         }
         Ok(sink)
@@ -212,6 +207,18 @@ impl SoundCoordinator {
             .take_duration(Duration::from_secs_f32(sec))
             .amplify(0.0);
         sink.append(sinwave);
+    }
+
+    fn play_file(sink: &mut Sink, path: &std::path::Path) {
+        let decoded = std::fs::File::open(path)
+            .map_err(|e| format!("{e:?}"))
+            .and_then(|f| {
+                rodio::Decoder::new(std::io::BufReader::new(f)).map_err(|e| format!("{e:?}"))
+            });
+        match decoded {
+            Ok(source) => sink.append(source),
+            Err(e) => println!("SoundCoordinator: cannot play {path:?}: {e}"),
+        }
     }
 
     fn play_preset_voice(

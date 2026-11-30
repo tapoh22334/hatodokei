@@ -1,11 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The settings and license windows may only call the app's own commands.",
-  "windows": ["main", "license"],
+  "description": "Only the settings window may call the app's own commands; the license window calls none.",
+  "windows": ["main"],
   "permissions": [
     "allow-set-master-volume",
     "allow-set-table-row",
-    "allow-play"
+    "allow-play",
+    "allow-choose-sound-file",
+    "allow-list-sound-files"
   ]
 }
