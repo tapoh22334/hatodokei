@@ -205,7 +205,7 @@ impl SoundCoordinator {
     ) {
         let source = rodio::Decoder::new(std::io::Cursor::new(
             preset_voice
-                .get_data(preset_voice::Voice::from(voice.as_str()), index)
+                .get_data(preset_voice::Voice::from(voice), index)
                 .clone(),
         ))
         .unwrap();
