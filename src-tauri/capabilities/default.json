@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The settings and license windows may only call the app's own commands.",
+  "windows": ["main", "license"],
+  "permissions": [
+    "allow-set-master-volume",
+    "allow-set-table-row",
+    "allow-play"
+  ]
+}

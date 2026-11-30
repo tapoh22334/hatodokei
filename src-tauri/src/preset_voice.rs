@@ -1163,7 +1163,7 @@ impl PresetVoice {
             let (_name, v) = items.choose(&mut rand::thread_rng()).unwrap();
             return &v[index];
         }
-        return &self.data.get(&voice.name).unwrap()[index];
+        &self.data.get(&voice.name).unwrap()[index]
     }
 }
 

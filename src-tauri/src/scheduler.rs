@@ -130,11 +130,7 @@ impl Scheduler {
         let counterclockwise_secs = Self::counterclockwise_sub_seconds(&offsetted_target, now);
         let past = clockwise_secs >= counterclockwise_secs;
 
-        if past && counterclockwise_secs < DETECTION_ERROR_SECS {
-            return true;
-        }
-
-        false
+        past && counterclockwise_secs < DETECTION_ERROR_SECS
     }
 
     fn to_time_delta_from_u32(time: u32) -> TimeDelta {
