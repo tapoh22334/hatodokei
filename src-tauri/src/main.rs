@@ -42,6 +42,36 @@ fn play(
     SoundCoordinator::play_index(&tx, voice, index, effect, volume);
 }
 
+/// Lets the user pick a sound file and imports it. Returns the row's new
+/// `voice` value, `None` if the picker was cancelled, or a reason to show.
+/// The picker runs here so the webview never needs general file access.
+#[tauri::command]
+async fn choose_sound_file(app: AppHandle) -> Result<Option<String>, String> {
+    let dir = sound_files::dir()
+        .ok_or("保存先がありません")?
+        .to_path_buf();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("音声ファイル", &["ogg", "mp3", "wav", "flac"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    sound_files::import(&path, &dir).map(Some)
+}
+
+#[tauri::command]
+fn list_sound_files() -> Vec<String> {
+    sound_files::dir()
+        .map(sound_files::list)
+        .unwrap_or_default()
+}
+
 fn toggle_main_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
