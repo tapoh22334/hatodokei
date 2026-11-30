@@ -11,7 +11,7 @@ import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
 import Select, {SelectChangeEvent} from '@mui/material/Select';
 
-import {defaultSettings, TTElement, Settings, getTimeTableStorage, setTimeTableStorage} from "./DefaultSetting";
+import {TTElement, setTimeTableStorage} from "./DefaultSetting";
 import {voices} from "./Voices";
 
 export type DialogSelectVoiceProps = {
@@ -39,15 +39,11 @@ export const DialogSelectVoice: React.VFC<DialogSelectVoiceProps> = ({timeTable,
     setOpen(false);
     setVoice('');
 
-    if (voice == '') {
+    if (voice === '') {
       return
     }
 
-    let newTimeTable: TTElement[] = [...timeTable]
-
-    for (const row of newTimeTable) {
-      row.voice = voice
-    }
+    const newTimeTable: TTElement[] = timeTable.map((row) => ({...row, voice}))
 
     setTimeTable(newTimeTable)
     setTimeTableStorage(newTimeTable);
@@ -56,19 +52,19 @@ export const DialogSelectVoice: React.VFC<DialogSelectVoiceProps> = ({timeTable,
 
   return (
     <div>
-      <Button onClick={handleClickOpen}>声</Button>
+      <Button size="small" onClick={handleClickOpen} sx={{fontSize: 12, minWidth: 0, py: 0}}>一括設定…</Button>
       <Dialog open={open} onClose={handleClose}>
-        <DialogTitle>声一括変更</DialogTitle>
+        <DialogTitle>すべての時刻の声を変える</DialogTitle>
         <DialogContent>
           <Box component="form" sx={{display: 'flex', flexWrap: 'wrap'}}>
             <FormControl sx={{m: 1, minWidth: 120}}>
-              <InputLabel id="demo-dialog-select-label">声</InputLabel>
+              <InputLabel id="all-voice-label">声</InputLabel>
               <Select
-                labelId="demo-dialog-select-label"
-                id="demo-dialog-select"
+                labelId="all-voice-label"
                 value={voice}
                 onChange={handleChange}
-                input={<OutlinedInput label="voice" />}
+                input={<OutlinedInput label="声" />}
+                sx={{minWidth: 240}}
               >
                 {voices.map((v) => (
                   <MenuItem key={v.value} value={v.value}>
@@ -80,7 +76,8 @@ export const DialogSelectVoice: React.VFC<DialogSelectVoiceProps> = ({timeTable,
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleVoiceAllChange}>Ok</Button>
+          <Button onClick={() => setOpen(false)}>やめる</Button>
+          <Button onClick={handleVoiceAllChange} variant="contained" disabled={voice === ''}>変更する</Button>
         </DialogActions>
       </Dialog>
     </div>
