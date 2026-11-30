@@ -114,6 +114,10 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             build_tray(app)?;
+            // Test hook for screenshots: the window normally starts hidden in the tray.
+            if std::env::var_os("HATODOKEI_SHOW_ON_START").is_some() {
+                toggle_main_window(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
