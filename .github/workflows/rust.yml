@@ -36,7 +36,7 @@ jobs:
         working-directory: src-tauri
 
   frontend:
-    name: Frontend (typecheck, build)
+    name: Frontend (test, typecheck, build)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -45,4 +45,5 @@ jobs:
           node-version: 22
           cache: yarn
       - run: yarn install --frozen-lockfile
+      - run: yarn test
       - run: yarn build
