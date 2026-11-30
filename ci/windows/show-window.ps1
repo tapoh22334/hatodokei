@@ -1,9 +1,10 @@
-# Shows the hidden settings window of a process and saves a screenshot of it.
-# usage: show-window.ps1 <process id> <out.png>
+# Shows the hidden settings window of a process and saves a screenshot of it,
+# or with -Action hide / visible, hides it or prints whether it is visible.
+# usage: show-window.ps1 <process id> <out.png> [show|hide|visible]
 #
 # The window is found by process id and size, not by title: a Japanese title
 # passed on the command line did not match on the runner.
-param([int]$ProcessId, [string]$Out)
+param([int]$ProcessId, [string]$Out, [string]$Action = "show")
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System;
@@ -14,6 +15,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -39,6 +41,8 @@ if ($h -eq [IntPtr]::Zero) {
   foreach ($c in [W]::Of([uint32]$ProcessId)) { $r = Size $c; Write-Output "candidate $c $($r.L),$($r.T) $($r.R - $r.L)x$($r.B - $r.T)" }
   Write-Error "settings window of process $ProcessId not found"; exit 1
 }
+if ($Action -eq "hide") { [W]::ShowWindow($h, 0) | Out-Null; exit 0 }
+if ($Action -eq "visible") { Write-Output ([W]::IsWindowVisible($h)); exit 0 }
 [W]::ShowWindow($h, 5) | Out-Null
 [W]::SetForegroundWindow($h) | Out-Null
 Start-Sleep -Seconds 3

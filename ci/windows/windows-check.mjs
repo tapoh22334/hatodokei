@@ -98,21 +98,9 @@ function processCount(exe) {
   return Number(ps(`@(Get-Process -Name '${name}' -ErrorAction SilentlyContinue).Count`));
 }
 
-const WIN32 = `Add-Type @"
-using System; using System.Runtime.InteropServices;
-public static class V {
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
-}
-"@;`;
-
-function isWindowVisible() {
-  return ps(`${WIN32} [V]::IsWindowVisible([V]::FindWindow($null, '${TITLE}'))`) === "True";
-}
-
-function hideWindow() {
-  ps(`${WIN32} [void][V]::ShowWindow([V]::FindWindow($null, '${TITLE}'), 0)`);
+function windowAction(pid, action) {
+  return execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+    join(import.meta.dirname, "show-window.ps1"), String(pid), "-", action], { encoding: "utf8" }).trim();
 }
 
 async function stop({ proc, browser }) {
@@ -171,12 +159,12 @@ try {
   result.autostartRunEntryAfterOff = runEntry(newExe);
 
   // #24 A2: a second launch leaves one process and shows the settings window.
-  hideWindow();
+  windowAction(cur.proc.pid, "hide");
   const second = spawn(newExe, [], { stdio: "ignore" });
   await sleep(8000);
   result.secondLaunchExited = second.exitCode !== null;
   result.processCount = processCount(newExe);
-  result.windowShownBySecondLaunch = isWindowVisible();
+  result.windowShownBySecondLaunch = windowAction(cur.proc.pid, "visible") === "True";
 
   await stop(cur);
 } finally {
