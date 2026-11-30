@@ -220,9 +220,7 @@ impl SoundCoordinator {
         voice: &str,
         index: usize,
     ) {
-        let data = preset_voice
-            .get_data(preset_voice::Voice::from(voice), index)
-            .clone();
+        let data = preset_voice.get_data(preset_voice::Voice::from(voice), index);
         match rodio::Decoder::new(std::io::Cursor::new(data)) {
             Ok(source) => sink.append(source),
             Err(e) => println!("SoundCoordinator: cannot decode {voice} {index}: {e:?}"),
