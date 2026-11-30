@@ -12,6 +12,7 @@ mod debug;
 mod preset_voice;
 mod scheduler;
 mod sound_coordinator;
+mod sound_files;
 mod ttelement;
 
 use crate::scheduler::{SMessage, Scheduler};
@@ -113,6 +114,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            sound_files::set_dir(app.path().app_data_dir()?.join("sounds"));
             build_tray(app)?;
             // Test hook for screenshots: the window normally starts hidden in the tray.
             if std::env::var_os("HATODOKEI_SHOW_ON_START").is_some() {
@@ -142,6 +144,8 @@ fn main() {
             set_master_volume,
             set_table_row,
             play,
+            choose_sound_file,
+            list_sound_files,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
