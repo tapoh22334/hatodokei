@@ -16,7 +16,6 @@ const [oldExe, newExe, outDir] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const PORT = 9222;
 const IDENTIFIER = "jp.tapoh.hatodokeijihou";
-const TITLE = "鳩時計時報";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log("[windows-check]", ...a);
 
@@ -78,10 +77,10 @@ async function launch(exe) {
   return { proc, browser, page };
 }
 
-function showWindow(outName) {
+function showWindow(outName, pid) {
   // The settings window starts hidden in the tray; show it with Win32 to capture it.
   execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-    join(import.meta.dirname, "show-window.ps1"), TITLE, join(outDir, outName)], { stdio: "inherit" });
+    join(import.meta.dirname, "show-window.ps1"), String(pid), join(outDir, outName)], { stdio: "inherit" });
 }
 
 async function stop({ proc, browser }) {
@@ -106,7 +105,7 @@ try {
   }, { vol: MARK_VOLUME, row: MARK_ROW });
   await old.page.reload();
   await old.page.waitForFunction(() => document.querySelector("#root")?.children.length > 0);
-  showWindow("old.png");
+  showWindow("old.png", old.proc.pid);
   // Give WebView2 time to commit localStorage to disk before the process is killed.
   await sleep(15000);
   await stop(old);
@@ -121,7 +120,7 @@ try {
   result.volume = stored.volume;
   result.row = stored.table?.find((r) => r.time === MARK_ROW.time);
   await sleep(2000);
-  showWindow("new.png");
+  showWindow("new.png", cur.proc.pid);
   await cur.page.screenshot({ path: join(outDir, "new-page.png") }).catch((e) => log("page screenshot failed", e.message));
   await stop(cur);
 } finally {
