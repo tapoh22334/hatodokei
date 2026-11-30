@@ -23,17 +23,9 @@ const log = (...a) => console.log("[windows-check]", ...a);
 const MARK_VOLUME = 37;
 const MARK_ROW = { time: 900, active: false, effect: false, voice: "ずんだもん-ノーマル", volume: 55 };
 
-// Tauri 1 (wry 0.24) sets its own browser arguments through the WebView2 API,
-// which hides WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS. The per-executable policy
-// key takes precedence over both, so it opens the debug port in either version.
-const WEBVIEW2_ARGS_KEY = "HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments";
-
 async function launch(exe) {
-  const exeName = exe.split(/[\\/]/).pop();
-  execFileSync("reg", ["add", WEBVIEW2_ARGS_KEY, "/v", exeName, "/t", "REG_SZ",
-    "/d", `--remote-debugging-port=${PORT}`, "/f"]);
   const proc = spawn(exe, [], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+    // The debug port comes from additionalBrowserArgs (ci/windows/enable-debug-port.mjs).
     stdio: ["ignore", "pipe", "pipe"],
     detached: false,
   });
@@ -70,7 +62,6 @@ async function launch(exe) {
     log("DevToolsActivePort:\n" + psq(
       "Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue | " +
       "ForEach-Object { $_.FullName; Get-Content $_.FullName }"));
-    log("policy:\n" + psq(`reg query "${WEBVIEW2_ARGS_KEY}"`));
     execFileSync("powershell", ["-NoProfile", "-Command",
       `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save('${join(outDir, "desktop-on-failure.png").replace(/'/g, "''")}')`]);
     throw new Error(`${name}: WebView2 debug port did not open`);
