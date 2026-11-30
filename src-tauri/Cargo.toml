@@ -19,7 +19,7 @@ serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-dialog = "2"
-rodio = "0.15.0"
+rodio = { version = "0.20", default-features = false, features = ["vorbis", "wav", "flac", "symphonia-mp3"] }
 chrono = "0.4"
 rand = "0.8.5"
 
