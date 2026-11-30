@@ -200,7 +200,7 @@ impl SoundCoordinator {
     fn play_preset_voice(
         preset_voice: &preset_voice::PresetVoice,
         sink: &mut Sink,
-        voice: &String,
+        voice: &str,
         index: usize,
     ) {
         let source = rodio::Decoder::new(std::io::Cursor::new(
