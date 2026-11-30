@@ -3,10 +3,10 @@
     windows_subsystem = "windows"
 )]
 
-use tauri::{
-    CustomMenuItem, Manager, SystemTray, SystemTrayEvent, SystemTrayMenu, SystemTrayMenuItem,
-    WindowEvent,
-};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_dialog::DialogExt;
 
 mod debug;
 mod preset_voice;
@@ -41,83 +41,97 @@ fn play(
     SoundCoordinator::play_index(&tx, voice, index, effect, volume);
 }
 
+fn toggle_main_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if window.is_visible().unwrap_or(false) {
+        let _ = window.hide();
+    } else {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn show_about(app: &AppHandle) {
+    let version = app.package_info().version.to_string();
+    app.dialog()
+        .message(format!("鳩時計時報 v{version}"))
+        .title("Hatodokei")
+        .show(|_| {});
+}
+
+fn show_licenses(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("license") {
+        let _ = window.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "license", WebviewUrl::App("/licenses/".into()))
+        .title("Licenses")
+        .build();
+}
+
+fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+    let about = MenuItem::with_id(app, "About", "About", true, None::<&str>)?;
+    let licenses = MenuItem::with_id(app, "Licenses", "Licenses", true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "Quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&about, &licenses, &separator, &quit])?;
+
+    TrayIconBuilder::with_id("main")
+        .icon(tauri::include_image!("icons/icon.png"))
+        .icon_as_template(true)
+        .tooltip("鳩時計時報 設定")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "Quit" => app.exit(0),
+            "About" => show_about(app),
+            "Licenses" => show_licenses(app),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                toggle_main_window(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
 fn main() {
     // Start Backend
     let tx_sound_coordinator = sound_coordinator::SoundCoordinator::activate();
     let tx_scheduler = scheduler::Scheduler::activate(tx_sound_coordinator.clone());
 
-    // System tray icon
-    let quit = CustomMenuItem::new("Quit".to_string(), "Quit");
-    let about = CustomMenuItem::new("About".to_string(), "About");
-    let license = CustomMenuItem::new("Licenses".to_string(), "Licenses");
-    let tray_menu = SystemTrayMenu::new()
-        .add_item(about)
-        .add_item(license)
-        .add_native_item(SystemTrayMenuItem::Separator)
-        .add_item(quit);
-    let system_tray = SystemTray::new()
-        .with_menu(tray_menu)
-        .with_tooltip("鳩時計時報 設定");
-
-    // Show main window
-    let context = tauri::generate_context!();
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            #[cfg(debug_assertions)] // only include this code on debug builds
-            {
-                let window = app.get_window("main").unwrap();
-                window.open_devtools();
-                window.close_devtools();
-            }
+            build_tray(app)?;
             Ok(())
         })
-        .on_system_tray_event(|app, event| match event {
-            SystemTrayEvent::LeftClick { .. } => {
-                let window = app.get_window("main").unwrap();
-                if !window.is_visible().unwrap() {
-                    window.show().unwrap();
-                    window.unminimize().unwrap();
-                    window.set_focus().unwrap();
-                } else {
-                    window.minimize().unwrap();
-                }
+        .on_window_event(|window, event| {
+            // The settings window lives in the tray: closing or minimising it hides it.
+            if window.label() != "main" {
+                return;
             }
-            SystemTrayEvent::MenuItemClick { id, .. } => match id.as_str() {
-                "Quit" => {
-                    std::process::exit(0);
+            match event {
+                WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => {
+                    let _ = window.hide();
                 }
-                "About" => {
-                    let window = app.get_window("main").unwrap();
-                    tauri::api::dialog::message(Some(&window), "Hatodokei", "鳩時計時報 v2.3.0");
-                }
-                "Licenses" => {
-                    let local_window = tauri::WindowBuilder::new(
-                        app,
-                        "license",
-                        tauri::WindowUrl::App("/licenses/".into()),
-                    )
-                    .build()
-                    .ok()
-                    .unwrap();
-                    local_window.set_title("Licenses").unwrap();
+                WindowEvent::CloseRequested { api, .. } => {
+                    let _ = window.hide();
+                    api.prevent_close();
                 }
                 _ => {}
-            },
-            _ => {}
-        })
-        .on_window_event(|event| match event.event() {
-            WindowEvent::Resized(size) => {
-                if size.width == 0 && size.height == 0 {
-                    event.window().hide().unwrap();
-                }
             }
-            WindowEvent::CloseRequested { api, .. } => {
-                event.window().hide().unwrap();
-                api.prevent_close();
-            }
-            _ => {}
         })
-        .system_tray(system_tray)
         .manage(tx_scheduler)
         .manage(tx_sound_coordinator)
         .invoke_handler(tauri::generate_handler![
@@ -125,6 +139,6 @@ fn main() {
             set_table_row,
             play,
         ])
-        .run(context)
+        .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

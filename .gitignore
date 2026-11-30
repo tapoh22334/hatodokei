@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 target
+
+# Tauri 2 generated schemas
+src-tauri/gen/schemas
