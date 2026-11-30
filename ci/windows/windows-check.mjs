@@ -25,16 +25,46 @@ const MARK_ROW = { time: 900, active: false, effect: false, voice: "ずんだも
 
 async function launch(exe) {
   const proc = spawn(exe, [], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
-    stdio: "ignore",
+    // The debug port comes from additionalBrowserArgs (ci/windows/enable-debug-port.mjs).
+    stdio: ["ignore", "pipe", "pipe"],
     detached: false,
   });
-  for (let i = 0; i < 60; i++) {
+  let output = "";
+  proc.stdout.on("data", (d) => (output += d));
+  proc.stderr.on("data", (d) => (output += d));
+  let exited = null;
+  proc.on("exit", (code) => (exited = code));
+  let ready = false;
+  for (let i = 0; i < 90 && !ready; i++) {
     try {
-      const res = await fetch(`http://127.0.0.1:${PORT}/json/version`);
-      if (res.ok) break;
+      ready = (await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok;
     } catch {}
-    await sleep(1000);
+    if (exited !== null) break;
+    if (!ready) await sleep(1000);
+  }
+  if (!ready) {
+    const name = exe.split(/[\\/]/).pop();
+    log(`debug port not open for ${name}; exit code ${exited}`);
+    log("output:", output.slice(-3000));
+    const psq = (cmd) => {
+      try {
+        return execFileSync("powershell", ["-NoProfile", "-Command", cmd], { encoding: "utf8" });
+      } catch (e) {
+        return `failed: ${e.message}`;
+      }
+    };
+    log("processes:\n" + psq(
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'webview|old-release|app.exe' } | " +
+      "ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.Name) :: $($_.CommandLine)\" }"));
+    log("listening:\n" + psq(
+      "Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -gt 1024 } | " +
+      "ForEach-Object { \"$($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)\" }"));
+    log("DevToolsActivePort:\n" + psq(
+      "Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue | " +
+      "ForEach-Object { $_.FullName; Get-Content $_.FullName }"));
+    execFileSync("powershell", ["-NoProfile", "-Command",
+      `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save('${join(outDir, "desktop-on-failure.png").replace(/'/g, "''")}')`]);
+    throw new Error(`${name}: WebView2 debug port did not open`);
   }
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
   let page;
