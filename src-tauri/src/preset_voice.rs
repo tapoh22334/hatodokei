@@ -1,3 +1,4 @@
+use crate::println;
 use rand::seq::SliceRandom;
 use std::collections::HashMap;
 
@@ -13,6 +14,10 @@ impl From<&str> for Voice {
         }
     }
 }
+
+/// Voice used when a saved setting names a voice that is not bundled,
+/// e.g. after a voice was renamed or removed.
+pub const DEFAULT_VOICE: &str = "つくよみちゃん-れいせい";
 
 pub struct PresetVoice {
     data: HashMap<String, Vec<Vec<u8>>>,
@@ -1163,7 +1168,14 @@ impl PresetVoice {
             let (_name, v) = items.choose(&mut rand::thread_rng()).unwrap();
             return &v[index];
         }
-        &self.data.get(&voice.name).unwrap()[index]
+        let hours = self.data.get(&voice.name).unwrap_or_else(|| {
+            println!(
+                "PresetVoice: unknown voice {:?}, using {DEFAULT_VOICE}",
+                voice.name
+            );
+            &self.data[DEFAULT_VOICE]
+        });
+        &hours[index]
     }
 }
 
@@ -1178,6 +1190,14 @@ mod tests {
             .skip(1)
             .map(|rest| rest.split('"').next().unwrap().to_string())
             .collect()
+    }
+
+    #[test]
+    fn unknown_voice_falls_back_to_the_default_voice() {
+        let preset = PresetVoice::new();
+        let fallback = preset.get_data(Voice::from("存在しない音声"), 8);
+        let default = preset.get_data(Voice::from(DEFAULT_VOICE), 8);
+        assert_eq!(fallback, default);
     }
 
     #[test]
