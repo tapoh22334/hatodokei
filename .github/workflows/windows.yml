@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 22
           cache: yarn
+      # Runners have no audio device; both versions open one at startup.
+      - uses: LABSN/sound-ci-helpers@v1
 
       # --- previous release (Tauri 1) ---------------------------------------
       - name: Restore previous release build
