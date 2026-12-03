@@ -16,6 +16,9 @@ import TableCell from '@mui/material/TableCell';
 import TableRow from '@mui/material/TableRow';
 
 import {voices} from "./Voices";
+import {CHOOSE_FILE, FILE_PREFIX, fileName, isFileVoice, useSoundFiles} from "./SoundFiles";
+import ListSubheader from "@mui/material/ListSubheader";
+import Divider from "@mui/material/Divider";
 import {defaultSettings, TTElement, Settings, getTimeTableStorage, setTimeTableStorage} from "./DefaultSetting";
 import Checkbox from "@mui/material/Checkbox";
 
@@ -35,6 +38,9 @@ export type CardProps = {
 
 export const CardTimeSwitch: React.VFC<CardProps> = ({timeTable, setTimeTable, index}) => {
   const time = timeTable[index].time
+  const {files, loaded, choose} = useSoundFiles();
+  const voice = timeTable[index].voice;
+  const missingFile = loaded && isFileVoice(voice) && !files.includes(fileName(voice));
 
   React.useEffect(() => {
     const active = timeTable[index].active
@@ -62,11 +68,21 @@ export const CardTimeSwitch: React.VFC<CardProps> = ({timeTable, setTimeTable, i
     setTimeTableStorage(newTimeTable)
   };
 
-  const onVoiceChange = (event: SelectChangeEvent) => {
+  const setVoice = (value: string) => {
     let newTimeTable: TTElement[] = [...timeTable]
-    newTimeTable[index].voice = event.target.value as string
+    newTimeTable[index].voice = value
     setTimeTable(newTimeTable)
     setTimeTableStorage(newTimeTable)
+  };
+
+  const onVoiceChange = async (event: SelectChangeEvent) => {
+    const value = event.target.value as string
+    if (value !== CHOOSE_FILE) {
+      setVoice(value)
+      return
+    }
+    const chosen = await choose()
+    if (chosen !== null) setVoice(chosen)
   };
 
   const onVolumeChange = (_: Event, value: number | number[]) => {
@@ -141,15 +157,30 @@ export const CardTimeSwitch: React.VFC<CardProps> = ({timeTable, setTimeTable, i
             }}
             labelId="voice-select"
             id="voice-select"
-            value={timeTable[index].voice}
+            value={voice}
             onChange={onVoiceChange}
             label="Voice"
+            renderValue={(v) => isFileVoice(v) ? fileName(v) + (missingFile ? "(見つかりません)" : "") : voices.find((o) => o.value === v)?.label ?? v}
+            error={missingFile}
           >
             {voices.map((option) => (
               <MenuItem key={option.value} value={option.value}>
                 {option.label}
               </MenuItem>
             ))}
+            <Divider />
+            <ListSubheader>自分のファイル</ListSubheader>
+            {files.map((name) => (
+              <MenuItem key={name} value={FILE_PREFIX + name}>
+                {name}
+              </MenuItem>
+            ))}
+            {isFileVoice(voice) && !files.includes(fileName(voice)) && (
+              <MenuItem value={voice} disabled>
+                {fileName(voice)}(見つかりません)
+              </MenuItem>
+            )}
+            <MenuItem value={CHOOSE_FILE}>ファイルを選ぶ…</MenuItem>
           </Select>
         </FormControl>
       </TableCell>
