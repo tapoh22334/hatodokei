@@ -16,6 +16,10 @@
  - [x] タスクトレイ在中
  - [x] 設定の保存
  - [x] 音声の選択
+ - [x] 自分の音声ファイル(ogg・mp3・wav・flac)を時報に使う
+ - [x] OS ログイン時に起動
+ - [x] 二重起動の防止(2 回目の起動では設定画面を表示する)
+ - [x] ダークモード(OS の設定に従う)
  - [ ] 時間の追加・編集
 
 
@@ -38,8 +42,8 @@ Third party libraries
 ### 環境構築
 
 ```
-cargo install tauri-cli --version "^1.0.0"
-yarn add -D @tauri-apps/cli
+cargo install tauri-cli --version "^2.0.0"
+yarn install
 ```
 
 ### Build
@@ -54,7 +58,14 @@ cargo tauri dev
 cargo tauri build
 ```
 
-- lint, formatt
+- test
+
+```
+yarn test
+cd src-tauri && cargo test
+```
+
+- lint, format
 
 ```
 npx prettier --write src/*.ts src/*.tsx
