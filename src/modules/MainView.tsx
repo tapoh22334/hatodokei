@@ -11,6 +11,7 @@ import {
 import {CardTimeSwitch} from "./CardTimeSwitch";
 import {DialogSelectVoice} from "./DialogSelectVoice";
 import {AutostartSwitch} from "./AutostartSwitch";
+import {SoundFilesProvider} from "./SoundFiles";
 
 import * as React from "react";
 import AppBar from "@mui/material/AppBar";
@@ -71,7 +72,7 @@ export const MainView: React.VFC = (props) => {
   };
 
   return (
-    <React.Fragment>
+    <SoundFilesProvider>
       <AppBar style={toolbarStyle} sx={{overflow: 'hidden'}}>
         <Toolbar style={toolbarStyle}>
           <Box sx={{width: 340}} alignItems="center" position="sticky">
@@ -124,7 +125,7 @@ export const MainView: React.VFC = (props) => {
         </TableContainer>
       </Box>
 
-    </React.Fragment>
+    </SoundFilesProvider>
   );
 
 }
