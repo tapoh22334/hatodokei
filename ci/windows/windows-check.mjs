@@ -144,17 +144,28 @@ try {
   await cur.page.screenshot({ path: join(outDir, "new-page.png") }).catch((e) => log("page screenshot failed", e.message));
 
   // #24 A1: the start-at-login switch registers and unregisters the app with Windows.
+  cur.page.on("console", (m) => log(`console.${m.type()}`, m.text()));
   const toggle = cur.page.getByRole("checkbox", { name: "OS ログイン時に起動" });
+  // The switch is controlled by what the OS reports, so it flips only after the
+  // plugin call returns; Playwright's check() would assert too early.
+  const setToggle = async (want) => {
+    if ((await toggle.isChecked()) !== want) await toggle.click();
+    await cur.page.waitForFunction(
+      ([sel, w]) => document.querySelector(sel)?.checked === w,
+      ['input[aria-label="OS ログイン時に起動"]', want],
+      { timeout: 10000 },
+    );
+  };
   await toggle.waitFor({ timeout: 15000 });
   result.autostartInitially = await toggle.isChecked();
-  await toggle.check();
+  await setToggle(true);
   await sleep(2000);
   result.autostartRunEntryAfterOn = runEntry(newExe);
   await cur.page.reload();
   await toggle.waitFor({ timeout: 15000 });
   await sleep(2000);
   result.autostartShownAfterReload = await toggle.isChecked();
-  await toggle.uncheck();
+  await setToggle(false);
   await sleep(2000);
   result.autostartRunEntryAfterOff = runEntry(newExe);
 
