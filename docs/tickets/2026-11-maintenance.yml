@@ -155,6 +155,19 @@ epics:
 
               ## 完了条件
               - [ ] 2 回起動してもプロセスは 1 つで、時報は 1 回だけ鳴る
+          - key: alerts-2
+            issue: 39
+            title: 配布物から React Router をなくし、新たに検出された依存の脆弱性を解消する
+            labels: [kind::chore]
+            body: |
+              ## やること
+              #20 のあとに、React Router・Vitest・Tinypool・@babel/runtime の Dependabot alert が新たに検出された。
+              画面の切り替えは 2 つの固定のページだけであるため、React Router の使用を廃止し配布物から除く。
+              開発用の依存は修正された版へ更新する。
+
+              ## 完了条件
+              - [ ] 配布物に含まれる npm の依存に、未解消の Dependabot alert が残っていない
+              - [ ] 解消できない alert には、悪用の経路がない理由を PR に記録している
       - key: ui
         issue: 27
         title: 設定画面の比率と配色を見直し、時刻ごとの設定を一目で読めるようにする
@@ -169,3 +182,21 @@ epics:
       - issue: 14
         level: task
         title: 利用者が自分の音声ファイルを時報に使えるようにする
+
+tasks:
+  - key: booth
+    issue: 40
+    title: 鳩時計時報 2.4.0 を BOOTH で配布する
+    labels: [needs-human]
+    assignees: [tapoh22334]
+    body: |
+      ## やること
+      2.4.0 の変更(Tauri 2 への移行、OS ログイン時の自動起動、二重起動の防止、利用者が用意した音声ファイル、設定画面の見直し)は main にマージ済みである。
+      BOOTH への公開は利用者のアカウントで行う作業のため、AI では行えない。
+      Windows 用のインストーラーを作り、BOOTH の商品ページで配布してほしい。
+
+      ## 完了条件
+      - [ ] BOOTH で 2.4.0 を入手できる
+
+      ## 完了したら AI が再開すること
+      公開されたら、このあと #15 を閉じ、成功指標の確認結果をコメントに書く。
