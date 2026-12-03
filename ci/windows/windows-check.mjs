@@ -100,7 +100,7 @@ function processCount(exe) {
 
 function windowAction(pid, action) {
   return execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-    join(import.meta.dirname, "show-window.ps1"), String(pid), "-", action], { encoding: "utf8" }).trim();
+    join(import.meta.dirname, "show-window.ps1"), "-ProcessId", String(pid), "-Action", action], { encoding: "utf8" }).trim();
 }
 
 async function stop({ proc, browser }) {
