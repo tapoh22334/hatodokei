@@ -16,7 +16,6 @@ const [oldExe, newExe, outDir] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const PORT = 9222;
 const IDENTIFIER = "jp.tapoh.hatodokeijihou";
-const TITLE = "鳩時計時報";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log("[windows-check]", ...a);
 
@@ -25,16 +24,46 @@ const MARK_ROW = { time: 900, active: false, effect: false, voice: "ずんだも
 
 async function launch(exe) {
   const proc = spawn(exe, [], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
-    stdio: "ignore",
+    // The debug port comes from additionalBrowserArgs (ci/windows/enable-debug-port.mjs).
+    stdio: ["ignore", "pipe", "pipe"],
     detached: false,
   });
-  for (let i = 0; i < 60; i++) {
+  let output = "";
+  proc.stdout.on("data", (d) => (output += d));
+  proc.stderr.on("data", (d) => (output += d));
+  let exited = null;
+  proc.on("exit", (code) => (exited = code));
+  let ready = false;
+  for (let i = 0; i < 90 && !ready; i++) {
     try {
-      const res = await fetch(`http://127.0.0.1:${PORT}/json/version`);
-      if (res.ok) break;
+      ready = (await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok;
     } catch {}
-    await sleep(1000);
+    if (exited !== null) break;
+    if (!ready) await sleep(1000);
+  }
+  if (!ready) {
+    const name = exe.split(/[\\/]/).pop();
+    log(`debug port not open for ${name}; exit code ${exited}`);
+    log("output:", output.slice(-3000));
+    const psq = (cmd) => {
+      try {
+        return execFileSync("powershell", ["-NoProfile", "-Command", cmd], { encoding: "utf8" });
+      } catch (e) {
+        return `failed: ${e.message}`;
+      }
+    };
+    log("processes:\n" + psq(
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'webview|old-release|app.exe' } | " +
+      "ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.Name) :: $($_.CommandLine)\" }"));
+    log("listening:\n" + psq(
+      "Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -gt 1024 } | " +
+      "ForEach-Object { \"$($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)\" }"));
+    log("DevToolsActivePort:\n" + psq(
+      "Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue | " +
+      "ForEach-Object { $_.FullName; Get-Content $_.FullName }"));
+    execFileSync("powershell", ["-NoProfile", "-Command",
+      `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save('${join(outDir, "desktop-on-failure.png").replace(/'/g, "''")}')`]);
+    throw new Error(`${name}: WebView2 debug port did not open`);
   }
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
   let page;
@@ -48,19 +77,21 @@ async function launch(exe) {
   return { proc, browser, page };
 }
 
-function showWindow(outName) {
+function showWindow(outName, pid) {
   // The settings window starts hidden in the tray; show it with Win32 to capture it.
   execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-    join(import.meta.dirname, "show-window.ps1"), TITLE, join(outDir, outName)], { stdio: "inherit" });
+    join(import.meta.dirname, "show-window.ps1"), String(pid), join(outDir, outName)], { stdio: "inherit" });
 }
 
 function ps(script) {
   return execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).trim();
 }
 
-// Value under HKCU\...\Run that points at exe, or null.
+// auto-launch writes to HKLM when the process may (the CI runner is elevated)
+// and falls back to HKCU otherwise, so look in both and report which.
 function runEntry(exe) {
-  const out = ps(`(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').PSObject.Properties | Where-Object { "$($_.Value)" -like '*${exe.split(/[\\/]/).pop()}*' } | ForEach-Object { $_.Name + '=' + $_.Value }`);
+  const name = exe.split(/[\\/]/).pop();
+  const out = ps(`foreach ($h in 'HKCU','HKLM') { (Get-ItemProperty "$($h):\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { "$($_.Value)" -like '*${name}*' } | ForEach-Object { $h + ':' + $_.Name + '=' + $_.Value } }`);
   return out || null;
 }
 
@@ -69,21 +100,9 @@ function processCount(exe) {
   return Number(ps(`@(Get-Process -Name '${name}' -ErrorAction SilentlyContinue).Count`));
 }
 
-const WIN32 = `Add-Type @"
-using System; using System.Runtime.InteropServices;
-public static class V {
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
-}
-"@;`;
-
-function isWindowVisible() {
-  return ps(`${WIN32} [V]::IsWindowVisible([V]::FindWindow($null, '${TITLE}'))`) === "True";
-}
-
-function hideWindow() {
-  ps(`${WIN32} [void][V]::ShowWindow([V]::FindWindow($null, '${TITLE}'), 0)`);
+function windowAction(pid, action) {
+  return execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+    join(import.meta.dirname, "show-window.ps1"), "-ProcessId", String(pid), "-Action", action], { encoding: "utf8" }).trim();
 }
 
 async function stop({ proc, browser }) {
@@ -108,7 +127,7 @@ try {
   }, { vol: MARK_VOLUME, row: MARK_ROW });
   await old.page.reload();
   await old.page.waitForFunction(() => document.querySelector("#root")?.children.length > 0);
-  showWindow("old.png");
+  showWindow("old.png", old.proc.pid);
   // Give WebView2 time to commit localStorage to disk before the process is killed.
   await sleep(15000);
   await stop(old);
@@ -123,31 +142,42 @@ try {
   result.volume = stored.volume;
   result.row = stored.table?.find((r) => r.time === MARK_ROW.time);
   await sleep(2000);
-  showWindow("new.png");
+  showWindow("new.png", cur.proc.pid);
   await cur.page.screenshot({ path: join(outDir, "new-page.png") }).catch((e) => log("page screenshot failed", e.message));
 
   // #24 A1: the start-at-login switch registers and unregisters the app with Windows.
+  cur.page.on("console", (m) => log(`console.${m.type()}`, m.text()));
   const toggle = cur.page.getByRole("checkbox", { name: "OS ログイン時に起動" });
+  // The switch is controlled by what the OS reports, so it flips only after the
+  // plugin call returns; Playwright's check() would assert too early.
+  const setToggle = async (want) => {
+    if ((await toggle.isChecked()) !== want) await toggle.click();
+    await cur.page.waitForFunction(
+      ([sel, w]) => document.querySelector(sel)?.checked === w,
+      ['input[aria-label="OS ログイン時に起動"]', want],
+      { timeout: 10000 },
+    );
+  };
   await toggle.waitFor({ timeout: 15000 });
   result.autostartInitially = await toggle.isChecked();
-  await toggle.check();
+  await setToggle(true);
   await sleep(2000);
   result.autostartRunEntryAfterOn = runEntry(newExe);
   await cur.page.reload();
   await toggle.waitFor({ timeout: 15000 });
   await sleep(2000);
   result.autostartShownAfterReload = await toggle.isChecked();
-  await toggle.uncheck();
+  await setToggle(false);
   await sleep(2000);
   result.autostartRunEntryAfterOff = runEntry(newExe);
 
   // #24 A2: a second launch leaves one process and shows the settings window.
-  hideWindow();
+  windowAction(cur.proc.pid, "hide");
   const second = spawn(newExe, [], { stdio: "ignore" });
   await sleep(8000);
   result.secondLaunchExited = second.exitCode !== null;
   result.processCount = processCount(newExe);
-  result.windowShownBySecondLaunch = isWindowVisible();
+  result.windowShownBySecondLaunch = windowAction(cur.proc.pid, "visible") === "True";
 
   await stop(cur);
 } finally {

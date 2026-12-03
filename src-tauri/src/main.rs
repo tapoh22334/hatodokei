@@ -42,6 +42,14 @@ fn play(
     SoundCoordinator::play_index(&tx, voice, index, effect, volume);
 }
 
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 /// Lets the user pick a sound file and imports it. Returns the row's new
 /// `voice` value, `None` if the picker was cancelled, or a reason to show.
 /// The picker runs here so the webview never needs general file access.
@@ -70,14 +78,6 @@ fn list_sound_files() -> Vec<String> {
     sound_files::dir()
         .map(sound_files::list)
         .unwrap_or_default()
-}
-
-fn show_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
 }
 
 fn toggle_main_window(app: &AppHandle) {

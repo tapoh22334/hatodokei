@@ -34,12 +34,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: old-release.exe
-          key: old-release-${{ env.PREVIOUS_RELEASE }}
+          key: old-release-${{ env.PREVIOUS_RELEASE }}-${{ hashFiles('ci/windows/enable-debug-port.mjs') }}
       - name: Build previous release
         if: steps.old-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           git worktree add ../old "$PREVIOUS_RELEASE"
+          node ci/windows/enable-debug-port.mjs ../old/src-tauri/tauri.conf.json 9222
           cd ../old
           # yarn.lock of that release lacks MUI's emotion peers; package-lock has them.
           npm ci
@@ -56,7 +57,10 @@ jobs:
           workspaces: src-tauri
       - run: yarn install --frozen-lockfile
       - name: Build current version
-        run: yarn tauri build --no-bundle
+        shell: bash
+        run: |
+          node ci/windows/enable-debug-port.mjs src-tauri/tauri.conf.json 9222
+          yarn tauri build --no-bundle
 
       # --- check ------------------------------------------------------------
       - name: Check settings carry-over and capture screenshots
