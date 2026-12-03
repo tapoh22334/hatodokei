@@ -843,7 +843,7 @@
   resolved "https://registry.yarnpkg.com/@rollup/rollup-win32-x64-msvc/-/rollup-win32-x64-msvc-4.69.0.tgz#e597feb6ad69ea7fc112da8b17b627bf08dab925"
   integrity sha512-abgfCvv47pWhokHJVs/2b8vsAsW9eqFh90jeSzCBV1XGNqI8FWXhi+uZgtnkImMdsFD/N9g5m/Ow9Yb65YeF/g==
 
-"@tauri-apps/api@~2.12.0":
+"@tauri-apps/api@^2.12.0", "@tauri-apps/api@~2.12.0":
   version "2.12.5"
   resolved "https://registry.yarnpkg.com/@tauri-apps/api/-/api-2.12.5.tgz#e7484e38aede505c74ec258b10b703262dcda787"
   integrity sha512-G9QIMt5fzED+aS4QhVK3w1HWLKpLIwH/MnpCr9z1ugGEHnS2ORmqrLkc0uALOjRK4qXJy+4Yiw8LDl/KicC1Hg==
@@ -919,6 +919,13 @@
     "@tauri-apps/cli-win32-arm64-msvc" "2.12.6"
     "@tauri-apps/cli-win32-ia32-msvc" "2.12.6"
     "@tauri-apps/cli-win32-x64-msvc" "2.12.6"
+
+"@tauri-apps/plugin-autostart@^2":
+  version "2.7.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/plugin-autostart/-/plugin-autostart-2.7.0.tgz#63fde1a5a0eba28782bec12e4d150ac6e43f9846"
+  integrity sha512-4uRq+rqKSAh6MWAxgk6FnUPigc8VMG8eDVYTLk3A7OfKs9sLVwfeM8kbUvzjpabRQvyl4zd9tfzXBTrrtuprsA==
+  dependencies:
+    "@tauri-apps/api" "^2.12.0"
 
 "@types/babel__core@^7.20.5":
   version "7.20.5"

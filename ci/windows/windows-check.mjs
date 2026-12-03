@@ -83,6 +83,28 @@ function showWindow(outName, pid) {
     join(import.meta.dirname, "show-window.ps1"), String(pid), join(outDir, outName)], { stdio: "inherit" });
 }
 
+function ps(script) {
+  return execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).trim();
+}
+
+// auto-launch writes to HKLM when the process may (the CI runner is elevated)
+// and falls back to HKCU otherwise, so look in both and report which.
+function runEntry(exe) {
+  const name = exe.split(/[\\/]/).pop();
+  const out = ps(`foreach ($h in 'HKCU','HKLM') { (Get-ItemProperty "$($h):\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { "$($_.Value)" -like '*${name}*' } | ForEach-Object { $h + ':' + $_.Name + '=' + $_.Value } }`);
+  return out || null;
+}
+
+function processCount(exe) {
+  const name = exe.split(/[\\/]/).pop().replace(/\.exe$/i, "");
+  return Number(ps(`@(Get-Process -Name '${name}' -ErrorAction SilentlyContinue).Count`));
+}
+
+function windowAction(pid, action) {
+  return execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+    join(import.meta.dirname, "show-window.ps1"), "-ProcessId", String(pid), "-Action", action], { encoding: "utf8" }).trim();
+}
+
 async function stop({ proc, browser }) {
   await browser.close().catch(() => {});
   try { execFileSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"]); } catch {}
@@ -122,6 +144,41 @@ try {
   await sleep(2000);
   showWindow("new.png", cur.proc.pid);
   await cur.page.screenshot({ path: join(outDir, "new-page.png") }).catch((e) => log("page screenshot failed", e.message));
+
+  // #24 A1: the start-at-login switch registers and unregisters the app with Windows.
+  cur.page.on("console", (m) => log(`console.${m.type()}`, m.text()));
+  const toggle = cur.page.getByRole("checkbox", { name: "OS ログイン時に起動" });
+  // The switch is controlled by what the OS reports, so it flips only after the
+  // plugin call returns; Playwright's check() would assert too early.
+  const setToggle = async (want) => {
+    if ((await toggle.isChecked()) !== want) await toggle.click();
+    await cur.page.waitForFunction(
+      ([sel, w]) => document.querySelector(sel)?.checked === w,
+      ['input[aria-label="OS ログイン時に起動"]', want],
+      { timeout: 10000 },
+    );
+  };
+  await toggle.waitFor({ timeout: 15000 });
+  result.autostartInitially = await toggle.isChecked();
+  await setToggle(true);
+  await sleep(2000);
+  result.autostartRunEntryAfterOn = runEntry(newExe);
+  await cur.page.reload();
+  await toggle.waitFor({ timeout: 15000 });
+  await sleep(2000);
+  result.autostartShownAfterReload = await toggle.isChecked();
+  await setToggle(false);
+  await sleep(2000);
+  result.autostartRunEntryAfterOff = runEntry(newExe);
+
+  // #24 A2: a second launch leaves one process and shows the settings window.
+  windowAction(cur.proc.pid, "hide");
+  const second = spawn(newExe, [], { stdio: "ignore" });
+  await sleep(8000);
+  result.secondLaunchExited = second.exitCode !== null;
+  result.processCount = processCount(newExe);
+  result.windowShownBySecondLaunch = windowAction(cur.proc.pid, "visible") === "True";
+
   await stop(cur);
 } finally {
   writeFileSync(join(outDir, "result.json"), JSON.stringify(result, null, 2));
@@ -132,8 +189,15 @@ const failures = [];
 if (result.oldOrigin !== result.newOrigin) failures.push(`origin changed: ${result.oldOrigin} -> ${result.newOrigin}`);
 if (result.volume !== MARK_VOLUME) failures.push(`master volume not kept: ${result.volume}`);
 if (JSON.stringify(result.row) !== JSON.stringify(MARK_ROW)) failures.push(`9:00 row not kept: ${JSON.stringify(result.row)}`);
+if (result.autostartInitially !== false) failures.push(`start at login was on before the user enabled it`);
+if (!result.autostartRunEntryAfterOn) failures.push("enabling start at login did not add a Run entry");
+if (result.autostartShownAfterReload !== true) failures.push("the switch does not show the registered state");
+if (result.autostartRunEntryAfterOff) failures.push(`disabling start at login left ${result.autostartRunEntryAfterOff}`);
+if (!result.secondLaunchExited) failures.push("the second launch kept running");
+if (result.processCount !== 1) failures.push(`expected 1 process after a second launch, found ${result.processCount}`);
+if (!result.windowShownBySecondLaunch) failures.push("the second launch did not show the settings window");
 if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-log("settings saved by v2.3.0 are kept");
+log("settings saved by v2.3.0 are kept; start at login and single instance work");

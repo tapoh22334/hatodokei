@@ -10,6 +10,7 @@ import {
 } from "./DefaultSetting";
 import {CardTimeSwitch} from "./CardTimeSwitch";
 import {DialogSelectVoice} from "./DialogSelectVoice";
+import {AutostartSwitch} from "./AutostartSwitch";
 import {SoundFilesProvider} from "./SoundFiles";
 
 import * as React from "react";
@@ -92,6 +93,9 @@ export const MainView: React.VFC = (props) => {
               />
               <VolumeUp />
             </Stack>
+          </Box>
+          <Box sx={{ml: 'auto'}}>
+            <AutostartSwitch />
           </Box>
         </Toolbar>
       </AppBar>
