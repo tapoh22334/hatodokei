@@ -87,9 +87,11 @@ function ps(script) {
   return execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).trim();
 }
 
-// Value under HKCU\...\Run that points at exe, or null.
+// auto-launch writes to HKLM when the process may (the CI runner is elevated)
+// and falls back to HKCU otherwise, so look in both and report which.
 function runEntry(exe) {
-  const out = ps(`(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').PSObject.Properties | Where-Object { "$($_.Value)" -like '*${exe.split(/[\\/]/).pop()}*' } | ForEach-Object { $_.Name + '=' + $_.Value }`);
+  const name = exe.split(/[\\/]/).pop();
+  const out = ps(`foreach ($h in 'HKCU','HKLM') { (Get-ItemProperty "$($h):\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { "$($_.Value)" -like '*${name}*' } | ForEach-Object { $h + ':' + $_.Name + '=' + $_.Value } }`);
   return out || null;
 }
 
