@@ -13,23 +13,23 @@
   "dependencies": {
     "@emotion/react": "^11",
     "@emotion/styled": "^11",
-    "@mui/icons-material": "^5",
-    "@mui/material": "^5",
+    "@mui/icons-material": "^9",
+    "@mui/material": "^9",
     "@tauri-apps/api": "~2.12.0",
     "@tauri-apps/plugin-autostart": "^2",
-    "react": "^18",
-    "react-dom": "^18"
+    "react": "^19",
+    "react-dom": "^19"
   },
   "devDependencies": {
     "@tauri-apps/cli": "~2.12.0",
-    "@types/react": "^18",
-    "@types/react-dom": "^18",
-    "@vitejs/plugin-react": "^4",
-    "jsdom": "^25",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6",
+    "jsdom": "^31",
     "prettier": "^3",
-    "typescript": "^5",
-    "vite": "^6",
-    "vitest": "^4"
+    "typescript": "^7",
+    "vite": "^8",
+    "vitest": "^5"
   },
   "resolutions": {
     "@tauri-apps/api": "~2.12.0",
